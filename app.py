@@ -40,7 +40,8 @@ def _conftest_bin():
         url = "https://github.com/open-policy-agent/conftest/releases/download/v0.68.2/conftest_0.68.2_Linux_x86_64.tar.gz"
         dest_dir = tempfile.mkdtemp(prefix="conftest-bin-")
         tar_path = os.path.join(dest_dir, "conftest.tar.gz")
-        urllib.request.urlretrieve(url, tar_path)
+        with urllib.request.urlopen(url, timeout=30) as resp, open(tar_path, "wb") as out:
+            shutil.copyfileobj(resp, out)
         with tarfile.open(tar_path) as tf:
             tf.extract("conftest", dest_dir)
         bin_path = os.path.join(dest_dir, "conftest")
@@ -255,9 +256,12 @@ def api_evaluate():
 
         cmd = [_conftest_bin(), "test", "--rego-version", "v0", input_path, "-p", policy_path]
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True)
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             output = result.stdout or result.stderr
-        except FileNotFoundError:
+        except subprocess.TimeoutExpired:
+            output = "Conftest evaluation timed out after 30 seconds."
+            result = subprocess.CompletedProcess(cmd, 1, output, "")
+        except OSError:
             output = "Conftest CLI is not available in this environment."
             result = subprocess.CompletedProcess(cmd, 1, output, "")
 
@@ -303,9 +307,12 @@ def evaluate():
 
         cmd = [_conftest_bin(), "test", "--rego-version", "v0", input_path, "-p", policy_path]
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True)
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
             output = result.stdout or result.stderr
-        except FileNotFoundError:
+        except subprocess.TimeoutExpired:
+            output = "Conftest evaluation timed out after 30 seconds."
+            result = subprocess.CompletedProcess(cmd, 1, output, "")
+        except OSError:
             output = "Conftest CLI is not available in this environment."
             result = subprocess.CompletedProcess(cmd, 1, output, "")
 
